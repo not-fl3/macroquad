@@ -67,7 +67,7 @@ use crate::{
     math::{Rect, RectOffset, Vec2},
     text::{
         atlas::{Atlas, SpriteKey},
-        Font,
+        Font, DEFAULT_FONT_BYTES
     },
     texture::Image,
     ui::{canvas::DrawCanvas, render::Painter},
@@ -654,7 +654,7 @@ impl Ui {
     ) -> Ui {
         let atlas = Arc::new(Mutex::new(Atlas::new(ctx, miniquad::FilterMode::Nearest)));
         let font =
-            crate::text::Font::load_from_bytes(atlas.clone(), include_bytes!("ProggyClean.ttf"))
+            crate::text::Font::load_from_bytes(atlas.clone(), DEFAULT_FONT_BYTES)
                 .unwrap();
 
         for character in crate::text::Font::ascii_character_list() {

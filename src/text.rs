@@ -18,6 +18,15 @@ pub(crate) mod atlas;
 
 use atlas::{Atlas, SpriteKey};
 
+/// Raw TrueType bytes of Macroquad's embedded default font (ProggyClean).
+///
+/// Shared between the text rendering and UI subsystems so the font data
+/// is embedded only once in the binary. Kept as raw bytes rather than
+/// a shared [`Font`] instance because each subsystem manages its own
+/// texture atlas and filtering mode.
+pub(crate) static DEFAULT_FONT_BYTES: &[u8] =
+    include_bytes!("ProggyClean.ttf");
+
 #[derive(Debug, Clone)]
 pub(crate) struct CharacterInfo {
     pub offset_x: i32,
@@ -621,7 +630,7 @@ impl FontsStorage {
     pub(crate) fn new(ctx: &mut dyn miniquad::RenderingBackend) -> FontsStorage {
         let atlas = Arc::new(Mutex::new(Atlas::new(ctx, miniquad::FilterMode::Linear)));
 
-        let default_font = Font::load_from_bytes(atlas, include_bytes!("ProggyClean.ttf")).unwrap();
+        let default_font = Font::load_from_bytes(atlas, DEFAULT_FONT_BYTES).unwrap();
         FontsStorage { default_font }
     }
 }
