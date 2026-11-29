@@ -29,6 +29,7 @@ pub(crate) struct TexturesContext {
     textures: TextureIdSlotMap,
     removed: Vec<TextureSlotId>,
     removed_render_passes: Vec<miniquad::RenderPass>,
+    removed_raw: Vec<miniquad::TextureId>,
 }
 impl TexturesContext {
     pub fn new() -> TexturesContext {
@@ -36,6 +37,7 @@ impl TexturesContext {
             textures: TextureIdSlotMap::new(),
             removed: Vec::with_capacity(200),
             removed_render_passes: Vec::with_capacity(10),
+            removed_raw: Vec::new(),
         }
     }
     fn schedule_removed(&mut self, texture: TextureSlotId) {
@@ -43,6 +45,11 @@ impl TexturesContext {
     }
     fn schedule_render_pass_removed(&mut self, pass: miniquad::RenderPass) {
         self.removed_render_passes.push(pass);
+    }
+    /// Schedules a raw miniquad texture for deletion at the end of the frame,
+    /// once the draw calls queued with it have been drawn.
+    pub(crate) fn schedule_raw_removed(&mut self, texture: miniquad::TextureId) {
+        self.removed_raw.push(texture);
     }
     fn store_texture(&mut self, texture: miniquad::TextureId) -> TextureHandle {
         TextureHandle::Managed(Arc::new(TextureSlotGuarded(self.textures.insert(texture))))
@@ -67,6 +74,10 @@ impl TexturesContext {
                 ctx.delete_texture(texture);
             }
             self.textures.remove(texture);
+        }
+
+        for texture in self.removed_raw.drain(0..) {
+            ctx.delete_texture(texture);
         }
     }
 }
