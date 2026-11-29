@@ -29,8 +29,8 @@ pub struct Atlas {
 
 impl Drop for Atlas {
     fn drop(&mut self) {
-        let ctx = &mut get_context().quad_context;
-        ctx.delete_texture(self.texture);
+        // A font dropped mid-frame may still have text queued with it.
+        get_context().textures.schedule_raw_removed(self.texture);
     }
 }
 
@@ -92,7 +92,9 @@ impl Atlas {
             self.dirty = false;
             let (texture_width, texture_height) = ctx.texture_size(self.texture);
             if texture_width != self.image.width as _ || texture_height != self.image.height as _ {
-                ctx.delete_texture(self.texture);
+                // Draw calls queued earlier in this frame still use the old
+                // texture, so it is deleted only once the frame is drawn.
+                get_context().textures.schedule_raw_removed(self.texture);
 
                 self.texture = ctx.new_texture_from_rgba8(
                     self.image.width,
