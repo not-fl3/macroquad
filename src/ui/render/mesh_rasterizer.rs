@@ -83,7 +83,10 @@ impl DrawList {
         let Rect { x, y, w, h } = rect;
 
         let RectOffset {
-            left, right, top, ..
+            left,
+            right,
+            top,
+            bottom,
         } = offsets;
 
         let RectOffset {
@@ -94,7 +97,7 @@ impl DrawList {
         } = uv_offsets;
 
         let xs = [x, x + left, x + w - right, x + w];
-        let ys = [y, y + top, y + h - top, y + h];
+        let ys = [y, y + top, y + h - bottom, y + h];
 
         let us = [src.x, src.x + left0, src.x + src.w - right0, src.x + src.w];
         let vs = [src.y, src.y + top0, src.y + src.h - bottom0, src.y + src.h];
@@ -323,5 +326,28 @@ pub(crate) fn render_command(draw_lists: &mut Vec<DrawList>, command: DrawComman
         } => {
             active_draw_list.draw_triangle(p0, p1, p2, source, color);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn draw_sprite_uses_bottom_offset_for_bottom_edge() {
+        let mut draw_list = DrawList::new();
+        let rect = Rect::new(10., 20., 100., 80.);
+        let src = Rect::new(0., 0., 1., 1.);
+        let offsets = RectOffset::new(4., 8., 10., 24.);
+        let uv_offsets = RectOffset::new(0.1, 0.2, 0.15, 0.3);
+
+        draw_list.draw_sprite(rect, src, offsets, uv_offsets, Color::new(1., 1., 1., 1.));
+
+        assert_eq!(draw_list.vertices.len(), 16);
+        let ys: Vec<f32> = draw_list.vertices[..4]
+            .iter()
+            .map(|v| v.position.y)
+            .collect();
+        assert_eq!(ys, vec![20., 30., 76., 100.]);
     }
 }
