@@ -220,10 +220,14 @@ fn get_active_draw_list<'a, 'b>(
             }
         }
         DrawCommand::DrawRawTexture { texture, .. } => {
+            let (vertices, indices) = command.estimate_triangles_budget();
+
             if !last
                 .texture
                 .as_ref()
                 .map_or(false, |t| t.texture == texture.texture)
+                || last.vertices.len() + vertices >= MAX_VERTICES
+                || last.indices.len() + indices >= MAX_INDICES
             {
                 let clipping_zone = last.clipping_zone;
 
@@ -322,6 +326,51 @@ pub(crate) fn render_command(draw_lists: &mut Vec<DrawList>, command: DrawComman
             color,
         } => {
             active_draw_list.draw_triangle(p0, p1, p2, source, color);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn draw_raw_texture_splits_draw_list_within_budget() {
+        let texture =
+            Texture2D::unmanaged(miniquad::TextureId::from_raw_id(miniquad::RawId::OpenGl(1)));
+        let clip = Some(Rect::new(0., 0., 800., 600.));
+        let mut draw_lists = vec![];
+
+        render_command(&mut draw_lists, DrawCommand::Clip { rect: clip });
+
+        for i in 0..1000 {
+            render_command(
+                &mut draw_lists,
+                DrawCommand::DrawRawTexture {
+                    rect: Rect::new(i as f32, 0., 10., 10.),
+                    texture: texture.clone(),
+                },
+            );
+        }
+
+        let texture_lists: Vec<&DrawList> = draw_lists
+            .iter()
+            .filter(|list| !list.indices.is_empty())
+            .collect();
+
+        assert!(texture_lists.len() > 1);
+        assert_eq!(
+            texture_lists
+                .iter()
+                .map(|list| list.indices.len())
+                .sum::<usize>(),
+            1000 * 6
+        );
+        for list in texture_lists {
+            assert!(list.vertices.len() <= MAX_VERTICES);
+            assert!(list.indices.len() <= MAX_INDICES);
+            assert_eq!(list.clipping_zone, clip);
+            assert_eq!(list.texture.as_ref(), Some(&texture));
         }
     }
 }
