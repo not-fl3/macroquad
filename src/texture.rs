@@ -354,6 +354,16 @@ pub async fn load_texture(path: &str) -> Result<Texture2D, Error> {
 #[derive(Debug, Clone)]
 pub struct RenderPass {
     pub color_texture: Texture2D,
+    /// The depth texture of this render pass, if the render target was
+    /// created with depth enabled (see [`RenderTargetParams::depth`]).
+    ///
+    /// The texture can be sampled in a custom material (e.g. for shadow
+    /// mapping) the same way as any other texture. Sampling a depth
+    /// texture requires WebGL2, or the `WEBGL_depth_texture` extension
+    /// on WebGL1.
+    ///
+    /// Note: this handle is unmanaged — its lifetime is tied to the
+    /// render target, it is not deleted separately when dropped.
     pub depth_texture: Option<Texture2D>,
     pub(crate) render_pass: Arc<miniquad::RenderPass>,
 }
@@ -365,7 +375,10 @@ pub struct RenderTargetParams {
     pub sample_count: i32,
 
     /// depth: true creates a depth render target attachment and allows
-    /// such a render target being used for a depth-testing cameras
+    /// such a render target being used for a depth-testing cameras.
+    /// The depth texture is exposed as `render_pass.depth_texture` on
+    /// the returned [`RenderTarget`] and can be sampled in a custom
+    /// material (e.g. for shadow mapping).
     pub depth: bool,
 }
 impl Default for RenderTargetParams {
@@ -466,7 +479,7 @@ pub fn render_target_ex(width: u32, height: u32, params: RenderTargetParams) -> 
 
     let render_pass = RenderPass {
         color_texture: texture.clone(),
-        depth_texture: None,
+        depth_texture: depth_texture.map(Texture2D::from_miniquad_texture),
         render_pass: Arc::new(render_pass),
     };
     RenderTarget {
